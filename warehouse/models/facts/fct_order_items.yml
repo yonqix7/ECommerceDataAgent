@@ -1,0 +1,68 @@
+version: 2
+
+models:
+  - name: fct_order_items
+    description: One row per source order item, keyed by order_id and order_item_id.
+    semantic_model:
+      enabled: true
+    primary_entity: order_item
+    agg_time_dimension: order_purchase_date
+    columns:
+      - name: order_id
+        entity:
+          name: order
+          type: foreign
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('fct_orders')
+                field: order_id
+      - name: order_item_id
+        description: Item sequence within the order.
+      - name: customer_id
+        entity:
+          name: customer
+          type: foreign
+      - name: order_purchase_date
+        granularity: day
+        dimension:
+          type: time
+      - name: product_id
+        entity:
+          name: product
+          type: foreign
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_id
+      - name: seller_id
+        entity:
+          name: seller
+          type: foreign
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_sellers')
+                field: seller_id
+      - name: shipping_limit_date
+        description: Source shipping deadline timestamp.
+      - name: price
+        description: Item price in BRL, at source cent precision.
+      - name: freight_value
+        description: Item freight charge in BRL, at source cent precision.
+    metrics:
+      - name: delivered_item_amount
+        label: 已送达商品金额
+        description: 按下单日汇总已送达订单的商品明细价格，单位为 BRL。
+        type: simple
+        agg: sum
+        expr: price
+        filter: "{{ Dimension('order__order_status') }} = 'delivered'"
+      - name: delivered_freight_amount
+        label: 已送达运费
+        description: 按下单日汇总已送达订单的商品明细运费，单位为 BRL。
+        type: simple
+        agg: sum
+        expr: freight_value
+        filter: "{{ Dimension('order__order_status') }} = 'delivered'"

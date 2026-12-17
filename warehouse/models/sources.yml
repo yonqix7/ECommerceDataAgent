@@ -1,0 +1,28 @@
+version: 2
+
+sources:
+  - name: olist_raw
+    database: olist_source
+    schema: raw
+    tables:
+      - name: customers
+      - name: geolocation
+      - name: order_items
+      - name: order_payments
+      - name: order_reviews
+      - name: orders
+        columns:
+          - name: order_id
+            data_tests:
+              - not_null
+              - unique:
+                  config:
+                    store_failures: true
+      - name: products
+      - name: sellers
+      - name: product_category_name_translation
+        columns:
+          - name: product_category_name
+            data_tests:
+              - not_null
+              - unique

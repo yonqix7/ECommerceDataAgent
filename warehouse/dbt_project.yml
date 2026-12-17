@@ -1,0 +1,14 @@
+name: olist_warehouse
+version: '1.0.0'
+config-version: 2
+profile: olist_warehouse
+
+flags:
+  send_anonymous_usage_stats: false
+
+models:
+  olist_warehouse:
+    dimensions:
+      +materialized: table
+    facts:
+      +materialized: table

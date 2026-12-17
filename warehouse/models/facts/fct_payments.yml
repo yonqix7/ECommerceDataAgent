@@ -1,0 +1,46 @@
+version: 2
+
+models:
+  - name: fct_payments
+    description: One row per source payment record, keyed by order_id and payment_sequential.
+    semantic_model:
+      enabled: true
+    primary_entity: payment
+    agg_time_dimension: order_purchase_date
+    columns:
+      - name: order_id
+        entity:
+          name: order
+          type: foreign
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('fct_orders')
+                field: order_id
+      - name: payment_sequential
+        description: Payment sequence within the order.
+      - name: customer_id
+        entity:
+          name: customer
+          type: foreign
+      - name: order_purchase_date
+        granularity: day
+        dimension:
+          type: time
+      - name: payment_type
+        description: Source payment method.
+        dimension:
+          type: categorical
+      - name: payment_installments
+        description: Number of installments for this payment record.
+        dimension:
+          type: categorical
+      - name: payment_value
+        description: Payment amount in BRL, at source cent precision.
+    metrics:
+      - name: payment_amount
+        label: 支付金额
+        description: 按关联订单的下单日汇总全部支付记录，单位为 BRL。
+        type: simple
+        agg: sum
+        expr: payment_value

@@ -1,0 +1,29 @@
+[project]
+name = "olist-agent"
+version = "0.1.0"
+description = "Local analytics and reporting for the Olist dataset"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "dbt-metricflow[dbt-duckdb]",
+    "duckdb",
+    "fastapi",
+    "langgraph",
+    "langgraph-checkpoint-sqlite",
+    "matplotlib",
+    "metricflow",
+    "pydantic>=2",
+    "python-docx",
+    "python-dotenv",
+    "sqlglot",
+    "streamlit",
+    "uvicorn",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv]
+required-version = ">=0.13.9"
+required-environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]

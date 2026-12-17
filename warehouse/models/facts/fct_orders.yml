@@ -1,0 +1,115 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: One row per source order, with calendar dates and delivery flags.
+    semantic_model:
+      enabled: true
+    agg_time_dimension: order_purchase_date
+    columns:
+      - name: order_id
+        description: Source order identifier.
+        entity:
+          name: order
+          type: primary
+      - name: customer_id
+        entity:
+          name: customer
+          type: foreign
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_id
+      - name: customer_unique_id
+        description: Buyer identifier shared across orders by the same buyer.
+      - name: order_status
+        dimension:
+          type: categorical
+      - name: order_purchase_date
+        granularity: day
+        dimension:
+          type: time
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_calendar')
+                field: date_day
+      - name: order_delivered_customer_date
+        description: Actual customer delivery date as a calendar day.
+      - name: order_estimated_delivery_date
+        description: Estimated customer delivery date as a calendar day.
+      - name: is_delivery_eligible
+        description: True for delivered orders with both delivery dates.
+      - name: is_delivery_late
+        description: True when an eligible order was delivered after its estimated calendar day.
+    metrics:
+      - name: order_count
+        label: 订单量
+        description: 统计所有状态的订单，单位为笔。
+        type: simple
+        agg: count
+        expr: order_id
+      - name: buyer_count
+        label: 买家数
+        description: 在查询分组内按 customer_unique_id 去重，单位为人。
+        type: simple
+        agg: count_distinct
+        expr: customer_unique_id
+      - name: eligible_delivery_order_count
+        label: 有效配送订单量
+        description: 统计已送达且实际、预计送达日期均齐备的订单，单位为笔。
+        type: simple
+        agg: count
+        expr: case when is_delivery_eligible then order_id end
+      - name: late_order_count
+        label: 延迟订单量
+        description: 统计实际送达自然日晚于预计送达自然日的有效配送订单，单位为笔。
+        type: simple
+        agg: count
+        expr: case when is_delivery_late then order_id end
+
+metrics:
+  - name: delivery_delay_rate
+    label: 配送延迟率
+    description: 延迟订单量除以有效配送订单量，返回 0 到 1 之间的比率，分母为零时返回空值。
+    type: ratio
+    numerator:
+      name: late_order_count
+    denominator:
+      name: eligible_delivery_order_count
+
+unit_tests:
+  - name: delivery_flags_respect_calendar_day_boundaries
+    model: fct_orders
+    given:
+      - input: ref('dim_customers')
+        rows:
+          - {customer_id: customer, customer_unique_id: buyer}
+      - input: source('olist_raw', 'orders')
+        format: sql
+        rows: |
+          select
+              *,
+              'customer' as customer_id,
+              timestamp '2018-06-01 10:00:00' as order_purchase_timestamp
+          from (values
+              ('early', 'delivered', timestamp '2018-06-29 23:59:59', timestamp '2018-06-30 00:00:00'),
+              ('same_day', 'delivered', timestamp '2018-06-30 23:59:59', timestamp '2018-06-30 00:00:00'),
+              ('next_day', 'delivered', timestamp '2018-07-01 00:00:00', timestamp '2018-06-30 23:59:59'),
+              ('no_actual_date', 'delivered', null, timestamp '2018-06-30 00:00:00'),
+              ('no_estimated_date', 'delivered', timestamp '2018-07-01 00:00:00', null),
+              ('no_delivery_dates', 'delivered', null, null),
+              ('not_delivered', 'shipped', timestamp '2018-07-01 00:00:00', timestamp '2018-06-30 00:00:00'),
+              ('no_status', null, timestamp '2018-07-01 00:00:00', timestamp '2018-06-30 00:00:00')
+          ) as orders(order_id, order_status, order_delivered_customer_date, order_estimated_delivery_date)
+    expect:
+      rows:
+        - {order_id: early, is_delivery_eligible: true, is_delivery_late: false}
+        - {order_id: same_day, is_delivery_eligible: true, is_delivery_late: false}
+        - {order_id: next_day, is_delivery_eligible: true, is_delivery_late: true}
+        - {order_id: no_actual_date, is_delivery_eligible: false, is_delivery_late: false}
+        - {order_id: no_estimated_date, is_delivery_eligible: false, is_delivery_late: false}
+        - {order_id: no_delivery_dates, is_delivery_eligible: false, is_delivery_late: false}
+        - {order_id: not_delivered, is_delivery_eligible: false, is_delivery_late: false}
+        - {order_id: no_status, is_delivery_eligible: false, is_delivery_late: false}

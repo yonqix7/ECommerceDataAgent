@@ -1,0 +1,12 @@
+olist_warehouse:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('OLIST_WAREHOUSE_DATABASE', '.olist/olist_warehouse.duckdb') }}"
+      schema: analytics
+      threads: 1
+      attach:
+        - path: "{{ env_var('OLIST_RAW_DATABASE', '.olist/olist_raw.duckdb') }}"
+          alias: olist_source
+          read_only: true

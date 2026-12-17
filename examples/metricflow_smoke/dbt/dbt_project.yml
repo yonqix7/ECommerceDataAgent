@@ -1,0 +1,8 @@
+name: olist_metricflow_smoke
+version: '1.0.0'
+config-version: 2
+profile: olist_metricflow_smoke
+
+models:
+  olist_metricflow_smoke:
+    +materialized: table

@@ -1,0 +1,87 @@
+version: 2
+
+models:
+  - name: dim_customers
+    description: One row per customer_id. Use customer_unique_id to count distinct buyers.
+    semantic_model:
+      enabled: true
+    columns:
+      - name: customer_id
+        entity:
+          name: customer
+          type: primary
+        data_tests:
+          - not_null
+          - unique
+      - name: customer_unique_id
+        data_tests:
+          - not_null
+      - name: customer_state
+        dimension:
+          type: categorical
+      - name: customer_zip_code_prefix
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_geography')
+                field: zip_code_prefix
+
+  - name: dim_products
+    description: One row per product, with its source category and optional English translation.
+    semantic_model:
+      enabled: true
+    columns:
+      - name: product_id
+        entity:
+          name: product
+          type: primary
+        data_tests:
+          - not_null
+          - unique
+      - name: product_category_name
+        dimension:
+          type: categorical
+      - name: product_category_name_english
+        dimension:
+          type: categorical
+
+  - name: dim_sellers
+    description: One row per seller.
+    semantic_model:
+      enabled: true
+    columns:
+      - name: seller_id
+        entity:
+          name: seller
+          type: primary
+        data_tests:
+          - not_null
+          - unique
+      - name: seller_state
+        dimension:
+          type: categorical
+      - name: seller_zip_code_prefix
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_geography')
+                field: zip_code_prefix
+
+  - name: dim_geography
+    description: One row per postal prefix, with median latitude and longitude where available.
+    columns:
+      - name: zip_code_prefix
+        data_tests:
+          - not_null
+          - unique
+
+  - name: dim_calendar
+    description: One row per day across the order purchase date range, including days without orders.
+    time_spine:
+      standard_granularity_column: date_day
+    columns:
+      - name: date_day
+        granularity: day
+        data_tests:
+          - not_null
+          - unique

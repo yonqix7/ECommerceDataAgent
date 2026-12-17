@@ -1,0 +1,47 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments and caches
+.venv/
+venv/
+.uv-cache/
+
+# IDE
+.idea/
+.vscode/
+
+# Local runtime data and databases
+.olist/
+*.duckdb
+*.sqlite
+*.sqlite3
+
+# dbt generated files
+/warehouse/logs/
+/warehouse/target/
+/warehouse/dbt_packages/
+
+# Generated files
+/dist/
+*.log
+*.tmp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Raw Olist dataset
+/archive/*.csv
+
+# Private personal documents
+/Olist_Data_Agent_技术方案.docx
+/面试讲解指南.md

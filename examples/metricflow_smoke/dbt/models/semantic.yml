@@ -1,0 +1,37 @@
+version: 2
+
+models:
+  - name: sample_days
+    time_spine:
+      standard_granularity_column: date_day
+    columns:
+      - name: date_day
+        granularity: day
+
+semantic_models:
+  - name: sample_orders
+    model: ref('sample_orders')
+    defaults:
+      agg_time_dimension: ordered_on
+    entities:
+      - name: order
+        type: primary
+        expr: order_id
+    dimensions:
+      - name: ordered_on
+        type: time
+        type_params:
+          time_granularity: day
+      - name: customer_state
+        type: categorical
+    measures:
+      - name: counted_orders
+        agg: count
+        expr: order_id
+
+metrics:
+  - name: order_count
+    label: Order count
+    type: simple
+    type_params:
+      measure: counted_orders

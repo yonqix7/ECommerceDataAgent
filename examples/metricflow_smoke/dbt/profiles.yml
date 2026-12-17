@@ -1,0 +1,7 @@
+olist_metricflow_smoke:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: smoke.duckdb
+      threads: 1

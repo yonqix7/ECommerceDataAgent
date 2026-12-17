@@ -1,0 +1,101 @@
+version: 2
+
+models:
+  - name: fct_order_reviews
+    description: The latest valid review for each order with a score from one to five stars.
+    semantic_model:
+      enabled: true
+    primary_entity: order_review
+    agg_time_dimension: order_purchase_date
+    columns:
+      - name: order_id
+        entity:
+          name: order
+          type: foreign
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('fct_orders')
+                field: order_id
+      - name: customer_id
+        entity:
+          name: customer
+          type: foreign
+      - name: order_purchase_date
+        granularity: day
+        dimension:
+          type: time
+      - name: review_id
+        description: Source review identifier used to break ties in submission time.
+      - name: review_score
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5]
+                quote: false
+      - name: review_creation_date
+        description: Source review creation timestamp.
+      - name: review_answer_timestamp
+        description: Review submission timestamp used to select the latest valid review.
+    metrics:
+      - name: average_review_score
+        label: 平均评分
+        description: 按下单日统计每笔订单选定的有效评价的平均星级。
+        type: simple
+        agg: average
+        expr: review_score
+      - name: low_review_rate
+        label: 低分率
+        description: 按下单日统计有效评价中 1 至 2 星所占比率，无有效评价时返回空值。
+        type: simple
+        agg: average
+        expr: case when review_score in (1, 2) then 1 else 0 end
+      - name: valid_review_count
+        label: 有效评价数
+        description: 按下单日统计每笔订单选定的 1 至 5 星有效评价，单位为条。
+        type: simple
+        agg: count
+        expr: order_id
+
+unit_tests:
+  - name: selects_latest_valid_review_with_stable_ties
+    model: fct_order_reviews
+    given:
+      - input: ref('fct_orders')
+        rows:
+          - {order_id: multiple, customer_id: customer, order_purchase_date: '2018-05-30'}
+      - input: source('olist_raw', 'order_reviews')
+        format: sql
+        rows: |
+          select
+              order_id,
+              review_id,
+              review_score,
+              cast(created_at as timestamp) as review_creation_date,
+              cast(submitted_at as timestamp) as review_answer_timestamp
+          from (values
+              ('multiple', 'a_older', 5, '2018-06-01', '2018-06-03'),
+              ('multiple', 'z_latest', 3, '2018-06-01', '2018-06-04'),
+              ('multiple', 'invalid_newer', 6, '2018-06-01', '2018-06-05'),
+              ('multiple', 'missing_submission', 1, '2018-06-01', null),
+              ('tie_forward', 'z_tied', 4, '2018-06-02', '2018-06-04'),
+              ('tie_forward', 'a_tied', 5, '2018-06-01', '2018-06-04'),
+              ('tie_reverse', 'a_tied', 5, '2018-06-01', '2018-06-04'),
+              ('tie_reverse', 'z_tied', 4, '2018-06-02', '2018-06-04'),
+              ('same_id', 'repeated', 1, '2018-06-01', '2018-06-04'),
+              ('same_id', 'repeated', 5, '2018-06-02', '2018-06-04'),
+              ('same_id', 'repeated', 2, '2018-06-02', '2018-06-04'),
+              ('invalid_only', 'zero_score', 0, '2018-06-01', '2018-06-04'),
+              ('invalid_only', 'missing_score', null, '2018-06-01', '2018-06-05'),
+              ('undated_only', 'undated', 1, '2018-06-01', null)
+          ) as reviews(order_id, review_id, review_score, created_at, submitted_at)
+    expect:
+      rows:
+        - {order_id: multiple, review_id: z_latest, review_score: 3}
+        - {order_id: tie_forward, review_id: a_tied, review_score: 5}
+        - {order_id: tie_reverse, review_id: a_tied, review_score: 5}
+        - {order_id: same_id, review_id: repeated, review_score: 2}
+        - {order_id: undated_only, review_id: undated, review_score: 1}
